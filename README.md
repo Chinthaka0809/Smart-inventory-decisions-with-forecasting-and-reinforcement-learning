@@ -1,0 +1,131 @@
+# Retail Demand Forecasting and Inventory Decisions with Reinforcement Learning
+
+An end-to-end data science project on **Walmart M5 sales data**: exploratory analysis, demand forecasting with LightGBM, a Power BI dashboard, and an inventory simulator for testing ordering strategies, including reinforcement learning with a **state-dependent discount factor γ(s)**.
+
+> **Status:** Weeks 1–3 complete (EDA, forecasting, dashboard, simulator). Reinforcement learning agents are in progress.
+
+---
+
+## Business problem
+
+A shop must decide **how much stock to order every day**.
+
+- Order too little → empty shelves and lost sales.
+- Order too much → stock spoils and cash is tied up.
+
+This project asks: *can better forecasts and smarter ordering policies make a shop more profitable?*
+
+---
+
+## Key results so far
+
+### Demand forecasting (one-day-ahead, last 90 days held out as test)
+
+| Model | MAE (units/day) | RMSE (units/day) | MAE vs best baseline |
+|---|---|---|---|
+| **LightGBM** | **22.42** | **26.79** | **−23.1%** |
+| Baseline: same day last week | 29.16 | 37.35 | — (best baseline) |
+| Baseline: 7-day average | 30.14 | 38.59 | +3.4% |
+
+- LightGBM cut the average forecast error by **23%** and the large-error measure (RMSE) by **28%** compared with the best simple baseline.
+- **Most useful features:** yesterday's sales (~54% of gain), 7-day average (~12%), 7-day volatility (~10%) and **price** (~9%), so price changes clearly affect demand.
+- Event and SNAP flags added little, likely because recent sales already capture their effect.
+
+### Exploratory analysis
+
+- Total sales **grew steadily from 2011 to 2016**.
+- Sales drop to almost zero on **Christmas**, when stores are closed.
+- **Foods** is the largest category; **CA_3** is the busiest store.
+- **Saturday and Sunday** are the busiest days; mid-week is the quietest.
+
+---
+
+## Power BI dashboard
+
+![Sales overview](images/dashboard_page1.png)
+![Forecasting results](images/dashboard_page2.png)
+
+Two pages: a **sales overview** (trend, categories, stores, weekday pattern, year filter) and **forecasting results** (actual vs forecast, model comparison, feature importance, a DAX measure for the improvement %).
+
+---
+
+## Inventory simulator
+
+A Gymnasium environment (`src/inventory_env.py`) that replays **real M5 demand** for one product:
+
+1. Orders arrive after a **2-day lead time**.
+2. Customers buy; if the shelf is empty, the sale is **lost**.
+3. **5% of leftover stock spoils** each night, and holding stock has a small cost.
+4. The policy decides how much to order, **limited by available cash**.
+
+**Daily reward = revenue − purchase cost − holding cost − lost-sale penalty.**
+
+Three rule-based policies are tuned on training days and tested on the last 90 days, as the benchmark for the RL agents:
+
+| Policy | Idea |
+|---|---|
+| Copy yesterday | Order what sold yesterday |
+| Fixed target | Top stock up to a fixed level |
+| Forecast target | Order to cover the LightGBM forecast plus safety stock |
+
+---
+
+## Research idea: state-dependent discounting γ(s)
+
+In reinforcement learning, the discount factor γ sets how much the agent values future rewards. Usually it is fixed (e.g. 0.99).
+
+This project tests a **business-aware γ(s)**: when cash is low, the agent should focus on short-term survival (**low γ**); when the business is healthy, it can plan further ahead (**high γ**).
+
+**Hypothesis:** an agent with γ(s) earns more profit and has fewer cash-crisis days than agents with a fixed γ.
+
+---
+
+## Project structure
+
+```
+├── notebooks/
+│   ├── 01_eda.ipynb               exploratory data analysis
+│   ├── 02_forecasting.ipynb       baselines + LightGBM forecasting
+│   ├── 03_powerbi_export.ipynb    tidy tables for Power BI
+│   └── 04_simulator.ipynb         inventory simulator + rule-based policies
+├── src/
+│   └── inventory_env.py           Gymnasium inventory environment
+├── images/                        dashboard screenshots
+├── reports/                       weekly progress reports
+├── inventory_dashboard.pbix       Power BI dashboard
+└── requirements.txt
+```
+
+---
+
+## How to run
+
+1. **Get the data:** create a Kaggle account, accept the rules of the [M5 Forecasting - Accuracy](https://www.kaggle.com/competitions/m5-forecasting-accuracy) competition, then:
+   ```bash
+   python -m pip install -r requirements.txt
+   python -m kaggle competitions download -c m5-forecasting-accuracy -p data/raw
+   ```
+   Unzip the files into `data/raw/`. (The data is not included in this repository, per Kaggle's rules.)
+2. **Run the notebooks in order:** `01` → `02` → `03` → `04`.
+3. **Dashboard:** open `inventory_dashboard.pbix` in Power BI Desktop (it reads the CSV files from `data/powerbi/`).
+
+---
+
+## Tech stack
+
+Python · pandas · NumPy · Matplotlib · seaborn · LightGBM · scikit-learn · Gymnasium · Power BI (DAX) · Jupyter · Git
+
+---
+
+## Next steps
+
+- [ ] Train an RL agent (DQN / PPO with Stable-Baselines3) on the simulator
+- [ ] Compare fixed γ (0.90, 0.99) with state-dependent γ(s)
+- [ ] Add cash-shock scenarios to test the γ(s) hypothesis
+- [ ] Streamlit demo app
+
+---
+
+## Data source
+
+Walmart sales data from the [M5 Forecasting - Accuracy](https://www.kaggle.com/competitions/m5-forecasting-accuracy) competition on Kaggle.
