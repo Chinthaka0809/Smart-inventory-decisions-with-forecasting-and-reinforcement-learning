@@ -1,5 +1,7 @@
 # Retail Demand Forecasting and Inventory Decisions with Reinforcement Learning
 
+[![CI](https://github.com/Chinthaka0809/Smart-inventory-decisions-with-forecasting-and-reinforcement-learning/actions/workflows/ci.yml/badge.svg)](https://github.com/Chinthaka0809/Smart-inventory-decisions-with-forecasting-and-reinforcement-learning/actions/workflows/ci.yml)
+
 An end-to-end data science project on **Walmart M5 sales data**: exploratory analysis, demand forecasting with LightGBM, a Power BI dashboard, and an inventory simulator for testing ordering strategies, including reinforcement learning with a **state-dependent discount factor γ(s)**.
 
 > **Status:** Weeks 1–3 complete (EDA, forecasting, dashboard, simulator). Reinforcement learning agents are in progress.
@@ -53,6 +55,8 @@ Two pages: a **sales overview** (trend, categories, stores, weekday pattern, yea
 
 A Gymnasium environment (`src/inventory_env.py`) that replays **real M5 demand** for one product:
 
+![Simulator daily loop](images/simulator_daily_loop.png)
+
 1. Orders arrive after a **2-day lead time**.
 2. Customers buy; if the shelf is empty, the sale is **lost**.
 3. **5% of leftover stock spoils** each night, and holding stock has a small cost.
@@ -90,6 +94,10 @@ This project tests a **business-aware γ(s)**: when cash is low, the agent shoul
 │   └── 04_simulator.ipynb         inventory simulator + rule-based policies
 ├── src/
 │   └── inventory_env.py           Gymnasium inventory environment
+├── tests/
+│   └── test_inventory_env.py      automated tests for the simulator (pytest)
+├── .github/workflows/ci.yml       CI: runs tests + builds Docker image on every push
+├── Dockerfile                     run the project in a container
 ├── images/                        dashboard screenshots
 ├── reports/                       weekly progress reports
 ├── inventory_dashboard.pbix       Power BI dashboard
@@ -109,11 +117,26 @@ This project tests a **business-aware γ(s)**: when cash is low, the agent shoul
 2. **Run the notebooks in order:** `01` → `02` → `03` → `04`.
 3. **Dashboard:** open `inventory_dashboard.pbix` in Power BI Desktop (it reads the CSV files from `data/powerbi/`).
 
+### Run with Docker
+
+```bash
+docker build -t inventory-rl .
+docker run -p 8888:8888 -v "${PWD}/data:/app/data" inventory-rl
+```
+Open the `http://127.0.0.1:8888/...` link printed in the terminal. The `-v` option connects your local `data/` folder to the container.
+
+### Tests and CI
+
+```bash
+python -m pytest -v
+```
+The tests check the simulator's rules (sales never exceed stock, orders are limited by cash, spoilage, episode length) using small made-up data. **GitHub Actions** runs them and builds the Docker image automatically on every push.
+
 ---
 
 ## Tech stack
 
-Python · pandas · NumPy · Matplotlib · seaborn · LightGBM · scikit-learn · Gymnasium · Power BI (DAX) · Jupyter · Git
+Python · pandas · NumPy · Matplotlib · seaborn · LightGBM · scikit-learn · Gymnasium · Power BI (DAX) · Jupyter · pytest · Docker · GitHub Actions (CI) · Git
 
 ---
 

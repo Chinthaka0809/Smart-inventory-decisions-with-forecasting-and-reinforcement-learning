@@ -51,7 +51,7 @@ class InventoryEnv(gym.Env):
 
         self.action_space = spaces.Discrete(len(self.order_qty))
         # observation: stock, pipeline (L values), forecast, mean_7, std_7, cash, weekday sin, weekday cos
-        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(6 + self.L,), dtype=np.float32)
+        self.observation_space = spaces.Box(-np.inf, np.inf, shape=(7 + self.L,), dtype=np.float32)
         self.rng = np.random.default_rng(seed)
 
     # ---------- helpers ----------

@@ -1,0 +1,9 @@
+data/
+.venv/
+.git/
+.github/
+kaggle.json
+**/.ipynb_checkpoints/
+**/__pycache__/
+*.pbix
+reports/
