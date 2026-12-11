@@ -4,7 +4,7 @@
 
 An end-to-end data science project on **Walmart M5 sales data**: exploratory analysis, demand forecasting with LightGBM, a Power BI dashboard, and an inventory simulator for testing ordering strategies, including reinforcement learning with a **state-dependent discount factor γ(s)**.
 
-> **Status:** Weeks 1–3 complete (EDA, forecasting, dashboard, simulator). Reinforcement learning agents are in progress.
+> **Status:** Weeks 1–4 complete (EDA, forecasting, dashboard, simulator, first RL agent). Next: testing the state-dependent γ(s) idea under cash pressure.
 
 ---
 
@@ -40,14 +40,29 @@ This project asks: *can better forecasts and smarter ordering policies make a sh
 - **Foods** is the largest category; **CA_3** is the busiest store.
 - **Saturday and Sunday** are the busiest days; mid-week is the quietest.
 
+### Inventory policies: rules vs reinforcement learning (90 test days)
+
+| Policy | Profit | vs best rule | Fill rate | Stockout days | Spoiled units |
+|---|---|---|---|---|---|
+| **C. Forecast target** (rule) | **$4,732** | **0.0%** | 97.1% | 11 | **542** |
+| B. Fixed target (rule) | $4,726 | −0.1% | 98.2% | 4 | 609 |
+| **PPO agent** (mean of 3 seeds) | $4,649 ± $60 | −1.8% | **98.3%** | **4.3** | 681 |
+| A. Copy yesterday (rule) | $4,510 | −4.7% | 96.3% | 5 | 685 |
+
+- The **forecast-based rule** gave the best profit and the least waste: 11% less stock and 11% less spoilage than the fixed-target rule.
+- The **PPO agent** (Stable-Baselines3, γ = 0.99, 200k training days per seed) reached **98% of the best rule's profit**. It learned a different strategy: **fewer stockouts** (4.3 vs 11 days) but **more spoilage**.
+- The 3 seeds learned different strategies (one over-ordered with a 100% fill rate), which is why results are reported as mean ± spread.
+- **Insight:** well-tuned, forecast-based rules are hard to beat when conditions are stable (cash was never a constraint). RL's advantage should appear when the situation changes, which is what the next stage tests.
+
 ---
 
 ## Power BI dashboard
 
 ![Sales overview](images/dashboard_page1.png)
 ![Forecasting results](images/dashboard_page2.png)
+![Inventory simulator](images/dashboard_page3.png)
 
-Two pages: a **sales overview** (trend, categories, stores, weekday pattern, year filter) and **forecasting results** (actual vs forecast, model comparison, feature importance, a DAX measure for the improvement %).
+Three pages: a **sales overview** (trend, categories, stores, weekday pattern, year filter), **forecasting results** (actual vs forecast, model comparison, feature importance, a DAX measure for the improvement %) and the **inventory simulator** (profit by policy, cumulative profit, and demand vs stock for a selected policy).
 
 ---
 
@@ -64,13 +79,15 @@ A Gymnasium environment (`src/inventory_env.py`) that replays **real M5 demand**
 
 **Daily reward = revenue − purchase cost − holding cost − lost-sale penalty.**
 
-Three rule-based policies are tuned on training days and tested on the last 90 days, as the benchmark for the RL agents:
+Three rule-based policies (`src/policies.py`) are tuned on training days and tested on the last 90 days, as the benchmark for the RL agents:
 
 | Policy | Idea |
 |---|---|
 | Copy yesterday | Order what sold yesterday |
 | Fixed target | Top stock up to a fixed level |
 | Forecast target | Order to cover the LightGBM forecast plus safety stock |
+
+The **PPO agent** sees the shop state (stock, orders on the way, forecast, recent sales, cash, weekday), chooses one of 13 order sizes, and is rewarded with the day's profit. It trains on random 90-day periods from the training years and is tested on the same 90 days as the rules.
 
 ---
 
@@ -91,9 +108,12 @@ This project tests a **business-aware γ(s)**: when cash is low, the agent shoul
 │   ├── 01_eda.ipynb               exploratory data analysis
 │   ├── 02_forecasting.ipynb       baselines + LightGBM forecasting
 │   ├── 03_powerbi_export.ipynb    tidy tables for Power BI
-│   └── 04_simulator.ipynb         inventory simulator + rule-based policies
+│   ├── 04_simulator.ipynb         inventory simulator + rule-based policies
+│   ├── 04b_powerbi_simulator_export.ipynb   simulator tables for Power BI
+│   └── 05_rl_agent.ipynb          PPO agent (3 seeds) vs the rules
 ├── src/
-│   └── inventory_env.py           Gymnasium inventory environment
+│   ├── inventory_env.py           Gymnasium inventory environment
+│   └── policies.py                rule-based ordering policies
 ├── tests/
 │   └── test_inventory_env.py      automated tests for the simulator (pytest)
 ├── .github/workflows/ci.yml       CI: runs tests + builds Docker image on every push
@@ -114,7 +134,7 @@ This project tests a **business-aware γ(s)**: when cash is low, the agent shoul
    python -m kaggle competitions download -c m5-forecasting-accuracy -p data/raw
    ```
    Unzip the files into `data/raw/`. (The data is not included in this repository, per Kaggle's rules.)
-2. **Run the notebooks in order:** `01` → `02` → `03` → `04`.
+2. **Run the notebooks in order:** `01` → `02` → `03` → `04` → `05` → `04b` (04b exports the simulator and RL results for Power BI). Trained agents are saved in `models/` (not in the repository; re-create them with notebook 05).
 3. **Dashboard:** open `inventory_dashboard.pbix` in Power BI Desktop (it reads the CSV files from `data/powerbi/`).
 
 ### Run with Docker
@@ -136,15 +156,15 @@ The tests check the simulator's rules (sales never exceed stock, orders are limi
 
 ## Tech stack
 
-Python · pandas · NumPy · Matplotlib · seaborn · LightGBM · scikit-learn · Gymnasium · Power BI (DAX) · Jupyter · pytest · Docker · GitHub Actions (CI) · Git
+Python · pandas · NumPy · Matplotlib · seaborn · LightGBM · scikit-learn · Gymnasium · Stable-Baselines3 (PPO) · Power BI (DAX) · Jupyter · pytest · Docker · GitHub Actions (CI) · Git
 
 ---
 
 ## Next steps
 
-- [ ] Train an RL agent (DQN / PPO with Stable-Baselines3) on the simulator
+- [x] Train an RL agent (PPO with Stable-Baselines3) on the simulator
+- [ ] Add cash-pressure scenarios (low starting cash, sudden expenses)
 - [ ] Compare fixed γ (0.90, 0.99) with state-dependent γ(s)
-- [ ] Add cash-shock scenarios to test the γ(s) hypothesis
 - [ ] Streamlit demo app
 
 ---
