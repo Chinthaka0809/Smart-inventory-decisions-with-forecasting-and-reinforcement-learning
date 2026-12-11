@@ -50,7 +50,8 @@ def test_episode_ends_after_episode_days(data):
     env = make_env(data, episode_days=10)
     steps, done = 0, False
     while not done:
-        _, _, done, _, _ = env.step(env.qty_to_action(10))
+        _, _, terminated, truncated, _ = env.step(env.qty_to_action(10))
+        done = terminated or truncated
         steps += 1
     assert steps == 10
 

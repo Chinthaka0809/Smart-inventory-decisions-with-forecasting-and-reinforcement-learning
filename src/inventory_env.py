@@ -60,7 +60,7 @@ class InventoryEnv(gym.Env):
         return int(np.abs(self.order_qty - qty).argmin())
 
     def _obs(self):
-        r = self.data.iloc[self.t]
+        r = self.data.iloc[min(self.t, len(self.data) - 1)]
         m = self.mean_demand
         angle = 2 * np.pi * r["wday"] / 7
         return np.array([self.stock / m, *(np.array(self.pipeline) / m),
@@ -119,8 +119,9 @@ class InventoryEnv(gym.Env):
 
         self.t += 1
         done = self.t >= self.start + self.T
-        obs = self._obs() if not done else np.zeros(self.observation_space.shape, dtype=np.float32)
-        return obs, float(reward), done, False, {}
+        # the shop does not close at the end of the period: report it as "time is up"
+        # (truncated), so RL agents keep valuing the stock they leave for the future
+        return self._obs(), float(reward), False, done, {}
 
     # ---------- results ----------
     def summary(self):

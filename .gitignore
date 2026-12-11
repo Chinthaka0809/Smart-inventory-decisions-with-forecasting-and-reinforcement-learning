@@ -1,5 +1,6 @@
 data/
 .venv/
+models/
 kaggle.json
 .ipynb_checkpoints/
 __pycache__/
